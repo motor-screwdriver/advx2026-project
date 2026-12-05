@@ -1,0 +1,6 @@
+# Godot editor cache (imported resources, shader cache, uid cache)
+.godot/
+
+# Export output (APK/AAB/PCK) at the project root; built artifacts never
+# belong in git
+/build/
