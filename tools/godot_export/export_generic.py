@@ -1,13 +1,14 @@
 """Export manifest-driven assets into the Godot pack — used art only.
 
 Covers the clean, uniform art in `assets/` that the shipping game actually
-references: idle hero strips (color + 1-bit), the chest and Luma-guide
-sprites, the live icons (equippable artifacts/cosmetics, hearts, guide book)
-the in-use atmosphere layers (day/night clouds, sun, moon, grass) and the
-cut UI elements from the design drops.
+references: idle hero strips (color + 1-bit), the side-profile walk cycles
+that JourneyCarousel plays, the chest and Luma-guide sprites, the live icons
+(equippable artifacts/cosmetics, hearts, guide book) the in-use atmosphere
+layers (day/night clouds, sun, moon, grass) and the cut UI elements from
+the design drops.
 
-Dead weight is deliberately dropped, not exported: the gold/walk hero
-variants and gravestone (no call site ever selects them), the result-scene
+Dead weight is deliberately dropped, not exported: the gold hero variants
+and gravestone (no call site ever selects them), the result-scene
 banner strips (`SceneBanner` is unused), off-roster icons, the parallax
 props that belonged to the abandoned journey build, and stale design mockups
 (book transition, chest-open scene, old tutorial pages, spare toggle knob).
@@ -31,6 +32,8 @@ from godot_export import core  # noqa: E402
 # OracleStage slows Luma down, SceneBanner speeds result scenes up).
 FPS_DEFAULT = 2
 FPS_OVERRIDES = {'guide_luma': 1.5}
+# JourneyCarousel.tsx plays the side-profile walk cycle at 8 fps (HERO_FPS).
+WALK_FPS = 8
 
 WALK_META = {'facing': 'left', 'note': 'flip_h in Godot to face travel direction'}
 CHEST_META = {'note': 'state frames: closed / opening / open — drive by frame, not loop'}
@@ -84,9 +87,17 @@ DESIGN_SKIP = {
 }
 
 
-def _sprite_used(name):
-    """HeroCeremony renders only idle color heroes; einkCard only idle 1-bit."""
-    return not (name == 'gravestone' or name.endswith('_walk') or '_gold' in name)
+def _sprite_used(name, section):
+    """What the shipping game renders, per manifest section.
+
+    `sprites` keeps the idle heroes (HeroCeremony) and the walk cycles
+    (JourneyCarousel); `sprites_1bit` keeps only the idle heroes (einkCard).
+    Dropped everywhere: the gravestone and the `_gold` skins — no screen
+    selects them (the home widget ships its own widget/ gold images).
+    """
+    if name == 'gravestone' or '_gold' in name:
+        return False
+    return not name.endswith('_walk') or section == 'sprites'
 
 
 def _atmo_used(name):
@@ -96,6 +107,8 @@ def _atmo_used(name):
 
 
 def _fps(name):
+    if name.endswith('_walk'):
+        return WALK_FPS
     return FPS_OVERRIDES.get(name, FPS_DEFAULT)
 
 
@@ -108,7 +121,7 @@ def _export_strip_entry(category, subdir, name, entry, fps, loop=True, meta=None
 def export_sprites(data, section, out_root):
     print(f'-- {section}')
     for name, entry in sorted(data[section].items()):
-        if not _sprite_used(name):
+        if not _sprite_used(name, section):
             continue
         subdir = f'{out_root}/heroes' if name.startswith('hero_') else f'{out_root}/misc'
         if entry['frames'] == 1:
